@@ -55,8 +55,8 @@ catch {
 }
 
 switch -Regex ($Arch) {
-    'arm64' { $AssetSuffix = 'windows-arm64.zip$' }
-    'x64|amd64' { $AssetSuffix = 'windows-amd64.zip$' }
+    'arm64' { $AssetArch = 'arm64' }
+    'x64|amd64' { $AssetArch = 'amd64' }
     default { throw "Unsupported Windows architecture: $Arch" }
 }
 
@@ -64,10 +64,19 @@ Write-Host 'Checking latest stable OpenAI tunnel-client release...'
 $Headers = @{ 'User-Agent' = 'dwb-serena-tunnel-starter' }
 $Release = Invoke-RestMethod -Uri $RepoApi -Headers $Headers
 
-$Asset = $Release.assets | Where-Object { $_.name -match $AssetSuffix } | Select-Object -First 1
+# Select the FULL tunnel-client package explicitly.
+# Do not select tunnel-client-runtime or tunnel-client-runtime-cloudflared.
+$ExpectedAssetName = "tunnel-client-$($Release.tag_name)-windows-$AssetArch.zip"
+
+$Asset = $Release.assets |
+    Where-Object { $_.name -eq $ExpectedAssetName } |
+    Select-Object -First 1
+
 if (-not $Asset) {
-    throw "Could not find a Windows tunnel-client asset matching $AssetSuffix in release $($Release.tag_name)."
+    throw "Could not find expected tunnel-client asset '$ExpectedAssetName' in release $($Release.tag_name)."
 }
+
+Write-Host "Selected asset: $($Asset.name)" -ForegroundColor DarkGray
 
 $ChecksumAsset = $Release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
 
